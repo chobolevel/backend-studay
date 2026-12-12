@@ -1,0 +1,27 @@
+# 복습 큐
+
+틀렸거나 부분 정답이었던 문제 카드만 모아 둔 목록입니다. 내용은 각 주차의 `problems.md`에 있고, 여기에는 **무엇을 언제 다시 풀지**만 둡니다.
+
+## 규칙
+
+- 틀린 카드는 **1주 → 2주 → 4주** 간격으로, 그 주의 일요일에 다시 풉니다.
+- 답을 펼치기 전에 먼저 풀고, 결과를 카드의 `내 기록`에 한 줄 추가합니다.
+- **두 번 연속 맞히면 졸업(✅)** 합니다. 졸업한 카드도 문제집에 남아 있어서, 단계 점검 때 다시 풀 수 있습니다.
+- 다시 틀리면 연속 정답을 0으로 돌리고 1주 뒤부터 다시 시작합니다.
+
+상태: 🔁 복습 중 (연속 정답 수/2) · ✅ 졸업
+
+## 목록
+
+| 카드 | 주제 | 기록 | 상태 | 다음 복습 |
+| --- | --- | --- | --- | --- |
+| [W01-P01](week-01-mvcc-isolation/problems.md#w01-p01) | 스냅샷 읽기와 현재 읽기 섞기 | ❌ → ⭕ | 🔁 1/2 | 12/13 |
+| [W01-P02](week-01-mvcc-isolation/problems.md#w01-p02) | Read View 생성 시점 | ❌ → ⭕ | 🔁 1/2 | 12/13 |
+| [W01-P03](week-01-mvcc-isolation/problems.md#w01-p03) | Read View로 보이는 버전 판단 | 🔺 | 🔁 0/2 | 12/13 |
+| [W01-P04](week-01-mvcc-isolation/problems.md#w01-p04) | undo log와 긴 트랜잭션 | ❌ → 🔺 | 🔁 0/2 | 12/13 |
+| [W01-P05](week-01-mvcc-isolation/problems.md#w01-p05) | 갱신 손실과 JPA 변경 감지 | 🔺 → ⭕ → ⭕ | ✅ | |
+| [W01-P06](week-01-mvcc-isolation/problems.md#w01-p06) | 행 락은 언제 풀리나 | ❌ | 🔁 0/2 | 12/13 |
+| [W01-P07](week-01-mvcc-isolation/problems.md#w01-p07) | `FOR UPDATE`끼리 부딪히면 | ❌ | 🔁 0/2 | 12/13 |
+| [W01-P08](week-01-mvcc-isolation/problems.md#w01-p08) | MySQL RR의 팬텀 리드 | 🔺 → 🔺 → ⭕ | 🔁 1/2 | 12/13 |
+| [W01-P09](week-01-mvcc-isolation/problems.md#w01-p09) | 갭 락이 막는 범위 | ❌ | 🔁 0/2 | 12/20 |
+| [W01-P10](week-01-mvcc-isolation/problems.md#w01-p10) | RC에서의 잠금 읽기 | ❌ | 🔁 0/2 | 12/20 |
