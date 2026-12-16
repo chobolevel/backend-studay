@@ -25,7 +25,8 @@
 | [W01-P08](week-01-mvcc-isolation/problems.md#w01-p08) | MySQL RR의 팬텀 리드 | 🔺 → 🔺 → ⭕ | 🔁 1/2 | 12/18 |
 | [W01-P09](week-01-mvcc-isolation/problems.md#w01-p09) | 갭 락이 막는 범위 | ❌ | 🔁 0/2 | 12/18 |
 | [W01-P10](week-01-mvcc-isolation/problems.md#w01-p10) | RC에서의 잠금 읽기 | ❌ | 🔁 0/2 | 12/18 |
-| [W02-P01](week-02-innodb-lock/problems.md#w02-p01) | 데드락이 나면 무슨 일이 생기나 | ❌ | 🔁 0/2 | 12/25 |
-| [W02-P02](week-02-innodb-lock/problems.md#w02-p02) | 데드락 에러와 락 대기 타임아웃의 차이 | 🔺 | 🔁 0/2 | 12/25 |
+| [W02-P01](week-02-innodb-lock/problems.md#w02-p01) | 데드락이 나면 무슨 일이 생기나 | ❌ → ⭕ | 🔁 1/2 | 12/25 |
+| [W02-P02](week-02-innodb-lock/problems.md#w02-p02) | 데드락 에러와 락 대기 타임아웃의 차이 | 🔺 → ⭕ | 🔁 1/2 | 12/25 |
 | [W02-P03](week-02-innodb-lock/problems.md#w02-p03) | "없으면 INSERT" 패턴의 데드락 | ❌ | 🔁 0/2 | 12/25 |
 | [W02-P04](week-02-innodb-lock/problems.md#w02-p04) | 데드락 예방과 재시도 | 🔺 | 🔁 0/2 | 12/25 |
+| [W02-P05](week-02-innodb-lock/problems.md#w02-p05) | SQL별로 걸리는 락 | ❌ | 🔁 0/2 | 12/25 |
