@@ -22,9 +22,9 @@
 | [W01-P05](week-01-mvcc-isolation/problems.md#w01-p05) | 갱신 손실과 JPA 변경 감지 | 🔺 → ⭕ → ⭕ | ✅ | |
 | [W01-P06](week-01-mvcc-isolation/problems.md#w01-p06) | 행 락은 언제 풀리나 | ❌ → ⭕ | 🔁 1/2 | 1/1 |
 | [W01-P07](week-01-mvcc-isolation/problems.md#w01-p07) | `FOR UPDATE`끼리 부딪히면 | ❌ → ⭕ | 🔁 1/2 | 1/1 |
-| [W01-P08](week-01-mvcc-isolation/problems.md#w01-p08) | MySQL RR의 팬텀 리드 | 🔺 → 🔺 → ⭕ | 🔁 1/2 | 12/19 |
-| [W01-P09](week-01-mvcc-isolation/problems.md#w01-p09) | 갭 락이 막는 범위 | ❌ | 🔁 0/2 | 12/19 |
-| [W01-P10](week-01-mvcc-isolation/problems.md#w01-p10) | RC에서의 잠금 읽기 | ❌ | 🔁 0/2 | 12/19 |
+| [W01-P08](week-01-mvcc-isolation/problems.md#w01-p08) | MySQL RR의 팬텀 리드 | 🔺 → 🔺 → ⭕ → ⭕ | ✅ | |
+| [W01-P09](week-01-mvcc-isolation/problems.md#w01-p09) | 갭 락이 막는 범위 | ❌ → ⭕ | 🔁 1/2 | 1/1 |
+| [W01-P10](week-01-mvcc-isolation/problems.md#w01-p10) | RC에서의 잠금 읽기 | ❌ → ❌ | 🔁 0/2 | 12/25 |
 | [W02-P01](week-02-innodb-lock/problems.md#w02-p01) | 데드락이 나면 무슨 일이 생기나 | ❌ → ⭕ | 🔁 1/2 | 12/25 |
 | [W02-P02](week-02-innodb-lock/problems.md#w02-p02) | 데드락 에러와 락 대기 타임아웃의 차이 | 🔺 → ⭕ | 🔁 1/2 | 12/25 |
 | [W02-P03](week-02-innodb-lock/problems.md#w02-p03) | "없으면 INSERT" 패턴의 데드락 | ❌ → 🔺 → ⭕ | 🔁 1/2 | 12/25 |
