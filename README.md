@@ -32,9 +32,9 @@
 
 | 주차 | 주제 | 핵심 실습 | 상태 |
 | --- | --- | --- | --- |
-| [1주](week-01-mvcc-isolation/) | MVCC와 격리 수준 | 스냅샷 읽기·현재 읽기 혼합, 갱신 손실, 팬텀 리드와 넥스트 키 락 재현 ([문제집](week-01-mvcc-isolation/problems.md)) | 🔄 |
-| 2주 | InnoDB 락 | 데드락 재현과 `SHOW ENGINE INNODB STATUS` 분석, 락 순서 정렬·재시도 | ⬜ |
-| 3주 | 인덱스·실행 계획 | 100만 건 테이블의 느린 쿼리를 `EXPLAIN ANALYZE`로 튜닝 | ⬜ |
+| [1주](week-01-mvcc-isolation/) | MVCC와 격리 수준 | 스냅샷 읽기·현재 읽기 혼합, 갱신 손실, 팬텀 리드와 넥스트 키 락 재현 ([문제집](week-01-mvcc-isolation/problems.md)) | ✅ |
+| [2주](week-02-innodb-lock/) | InnoDB 락 | 락 종류별 범위 확인, 순서 엇갈림·"없으면 INSERT"·공유 락 데드락 재현과 데드락 기록 분석 ([문제집](week-02-innodb-lock/problems.md)) | ✅ |
+| [3주](week-03-index-execution-plan/) | 인덱스·실행 계획 | 100만 건 테이블의 느린 쿼리를 `EXPLAIN ANALYZE`로 튜닝 ([문제집](week-03-index-execution-plan/problems.md)) | 🔄 |
 | 4주 | Spring 트랜잭션 내부 | `@Transactional` 자기 호출, `REQUIRES_NEW` 커넥션 사용 재현 | ⬜ |
 | 5주 | 락 방식과 커넥션 풀 | 낙관적·비관적 락의 경합률별 처리량 비교 | ⬜ |
 | 6주 | 1단계 점검 | | ⬜ |
@@ -81,7 +81,7 @@
 
 | 주차 | 설계 문제 | 연결 주제 |
 | --- | --- | --- |
-| 2주 | URL 단축 서비스 | 설계 답변 틀 익히기 |
+| 2주 | [URL 단축 서비스](system-design/01-url-shortener.md) | 설계 답변 틀 익히기 |
 | 4주 | 게시판·댓글 | 인덱스·페이징 |
 | 6주 | 재고·주문 | 락·트랜잭션 |
 | 8주 | 선착순 쿠폰·티켓팅 | Redis 원자성 |

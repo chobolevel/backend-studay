@@ -31,3 +31,7 @@
 | [W02-P04](week-02-innodb-lock/problems.md#w02-p04) | 데드락 예방과 재시도 | 🔺 | 🔁 0/2 | 12/25 |
 | [W02-P05](week-02-innodb-lock/problems.md#w02-p05) | SQL별로 걸리는 락 | ❌ | 🔁 0/2 | 12/25 |
 | [W02-P06](week-02-innodb-lock/problems.md#w02-p06) | 공유 락으로 읽고 수정하면 | ⭕ → 🔺 | 🔁 0/2 | 12/25 |
+| [W03-P02](week-03-index-execution-plan/problems.md#w03-p02) | 복합 인덱스는 어디까지 쓰나 | 🔺 | 🔁 0/2 | 1/1 |
+| [W03-P04](week-03-index-execution-plan/problems.md#w03-p04) | EXPLAIN의 type과 Extra | ❌ | 🔁 0/2 | 1/1 |
+| [W03-P05](week-03-index-execution-plan/problems.md#w03-p05) | 내림차순 정렬과 filesort | ❌ | 🔁 0/2 | 1/1 |
+| [W03-P06](week-03-index-execution-plan/problems.md#w03-p06) | rows와 filtered로 보는 문제 | 🔺 | 🔁 0/2 | 1/1 |
