@@ -35,6 +35,7 @@ CREATE TABLE orders (
 | [W03-P05](#w03-p05) | 내림차순 정렬과 filesort |
 | [W03-P06](#w03-p06) | rows와 filtered로 보는 문제 |
 | [W03-P07](#w03-p07) | OFFSET 페이징이 느린 이유 |
+| [W03-P08](#w03-p08) | 첫 컬럼이 범위 조건일 때 |
 
 ---
 
@@ -62,6 +63,7 @@ SELECT user_id, status, created_at FROM orders WHERE user_id = 1 AND status = 'P
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/21 | 진단 | 둘 다 같은 조건으로 인덱스를 타지만 ②는 인덱스에 있는 컬럼만 조회해 커버링 인덱스가 되어 비용이 적다. 인덱스가 PK를 가지고 있어 ①은 한 번 더 찾아가야 한다 | ⭕ |
+| 12/22 | 떠올리기 | 클러스터드는 PK로 찾는 실제 값이 든 테이블, 보조 인덱스 리프에는 PK가 있어 클러스터드에서 다시 찾는다. 보조 인덱스 리프에 **인덱스 컬럼 값도** 함께 있다는 점은 빠뜨림 | ⭕ |
 
 </details>
 
@@ -101,6 +103,7 @@ WHERE user_id = 1 AND status = 'PAID' ORDER BY created_at DESC  -- ⓓ
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/21 | 진단 | ⓐ status를 건너뛰어 아예 못 씀 ❌, ⓑ 못 씀 ⭕, ⓒ IN은 인덱스를 안 탐 ❌, ⓓ 잘 탐 ⭕ | 🔺 |
+| 12/22 | 떠올리기 | user_id·status 같다 + created_at 범위 → 세 컬럼 모두 ⭕, 첫 컬럼 없으면 탐색 불가 ⭕. user_id 범위 + status 같다 → "순서대로 다 썼으니 다 활용" ❌ ([W03-P08](#w03-p08)) | 🔺 |
 
 **오개념**
 - ⓐ: 건너뛰면 **아예 못 쓰는 게 아니라 거기서 끊긴다.** 앞쪽 user_id까지는 쓴다.
@@ -137,6 +140,10 @@ SELECT * FROM orders WHERE DATE(created_at) = '2026-12-21';
 - 형변환은 방향이 중요하다. 문자열 컬럼을 숫자와 비교하면 **컬럼이** 변환돼 못 쓰고, 숫자 컬럼을 문자열과 비교하면 상수가 변환돼 쓴다.
 - MySQL 8.0.13+에서는 함수 결과에 거는 함수 기반 인덱스도 가능하다.
 
+**헷갈리기 쉬운 것: ORDER BY와 GROUP BY**
+- 둘 다 인덱스를 **못 쓰게 만드는 조건이 아니다.** 앞 컬럼이 같다 조건으로 고정되고 정렬·그룹 기준이 인덱스 순서와 맞으면, 인덱스를 읽는 순서 그대로 정렬·그룹핑이 끝난다.
+- 순서가 안 맞으면 ORDER BY는 `Using filesort`, GROUP BY는 `Using temporary`로 따로 처리한다.
+
 </details>
 
 <details><summary>▶ 내 기록</summary>
@@ -144,9 +151,13 @@ SELECT * FROM orders WHERE DATE(created_at) = '2026-12-21';
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/21 | 진단 | 조회절에서 함수를 쓰면 인덱스를 못 탄다. 컬럼을 훼손하지 않고 비교 조건 쪽을 맞춘다(문자 비교 등). 이후 형변환, 컬럼 계산도 못 쓴다고 정리 | ⭕ |
+| 12/22 | 떠올리기 | 복합 인덱스 규칙(첫 컬럼 누락, 중간 범위)과 형변환은 떠올림. "ORDER BY를 쓰면 그 뒤로 인덱스를 못 쓴다", "GROUP BY를 쓰면 못 쓴다"고 답함 ❌. 함수·계산·앞 % LIKE는 힌트 후에야 연결 | 🔺 |
 
 **보완**
 - 고치는 법은 문자 비교가 아니라 **범위 조건**이 정석이다.
+
+**오개념 (12/22)**
+- ORDER BY·GROUP BY가 있으면 인덱스를 못 쓰는 게 아니다. 인덱스 순서와 맞으면 정렬·그룹핑까지 인덱스로 해결되고, 안 맞을 때만 `Using filesort`(정렬) 또는 `Using temporary`(그룹핑)가 생긴다.
 
 </details>
 
@@ -192,6 +203,12 @@ SELECT * FROM orders WHERE DATE(created_at) = '2026-12-21';
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/21 | 진단 | 아는 내용이 거의 없음 | ❌ |
+| 12/22 | 떠올리기 | type을 묻자 처음엔 Extra 값(filesort 등)을 답함. 설명 후 type 순서(const → eq_ref → ref → range → index → ALL)와 의심 기준은 정확. Extra 나쁜 신호(filesort, temporary) ⭕, 좋은 신호는 힌트 후 Using index("커버링 인덱스"로 답함)·Using index condition만, Backward index scan은 떠올리지 못함 | 🔺 |
+
+**오개념**
+- type(읽는 방식)과 Extra(추가 작업)를 섞었다.
+- "커버링 인덱스"는 개념 이름이고, Extra에는 `Using index`로 뜬다. `Using index condition`(ICP)과 이름이 비슷하니 구분한다: condition이 없으면 인덱스만 읽고 끝, 있으면 인덱스로 먼저 거른 뒤 테이블까지 간다.
+- 외우는 요령: type은 범위가 좁은 것부터 넓은 것 순서로 "한 행 → 같은 값 → 범위 → 인덱스 전체 → 테이블 전체".
 
 </details>
 
@@ -287,5 +304,46 @@ SELECT * FROM orders ORDER BY id DESC LIMIT 100000, 20;
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/21 | 진단 | 오프셋이 커질수록 앞의 것을 버리는 동작이 들어가 늦어진다. 대표적으로 커서 방식을 쓴다고 들음 | ⭕ |
+| 12/22 | 떠올리기 | 커서(키셋) 페이징만 떠올림. 페이지 번호가 필요할 때의 지연 조인은 떠올리지 못함 | 🔺 |
+
+</details>
+
+---
+
+<a name="w03-p08"></a>
+## W03-P08. 첫 컬럼이 범위 조건일 때
+
+`idx_user_status_created (user_id, status, created_at)`가 있다. 아래 조건은 인덱스를 어디까지 탐색에 쓰나? 이유는?
+
+```sql
+WHERE user_id BETWEEN 1 AND 100 AND status = 'PAID'
+```
+
+<details><summary>▶ 정답과 이유</summary>
+
+- **user_id까지만** 탐색에 쓴다.
+- 인덱스는 user_id로 먼저 정렬되고, **같은 user_id 안에서만** status로 정렬돼 있다. user_id가 1~100처럼 여러 값에 걸치면, status는 user_id마다 따로 정렬된 조각들이라 전체로 보면 순서가 섞인다. 그래서 범위를 만난 user_id에서 탐색이 끊긴다.
+- status는 버려지지 않는다. 인덱스에 들어 있으니 테이블에 가기 전에 걸러 내는 데 쓴다(ICP, `Using index condition`).
+- **핵심**: 조건을 인덱스 순서대로 썼는지보다 **범위 조건이 어디서 나오는지**가 중요하다. 범위가 나온 컬럼 다음부터는 탐색에 못 쓴다.
+
+| 조건 | 탐색에 쓰는 컬럼 |
+| --- | --- |
+| `user_id = 1 AND status = 'PAID' AND created_at >= ?` | 세 컬럼 모두 (범위가 맨 끝) |
+| `user_id = 1 AND status > 'A' AND created_at = ?` | user_id, status까지 |
+| `user_id BETWEEN 1 AND 100 AND status = 'PAID'` | user_id까지 |
+
+**더 알아두기**
+- 이런 쿼리가 자주 쓰인다면 같다 조건 컬럼을 앞에 둔 `(status, user_id)` 순서의 인덱스가 더 잘 맞는다. **같다 조건을 앞에, 범위 조건을 뒤에.**
+
+</details>
+
+<details><summary>▶ 내 기록</summary>
+
+| 날짜 | 구분 | 내 답 | 결과 |
+| --- | --- | --- | --- |
+| 12/22 | 떠올리기 | 인덱스 순서대로 조건을 다 썼으니 세 컬럼 모두 활용된다 | ❌ |
+
+**오개념**
+- "순서대로 썼으면 다 쓴다"고 생각했다. **범위 조건 다음 컬럼부터는 탐색에 못 쓴다.**
 
 </details>
