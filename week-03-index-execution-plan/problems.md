@@ -39,6 +39,8 @@ CREATE TABLE orders (
 | [W03-P07](#w03-p07) | OFFSET 페이징이 느린 이유 |
 | [W03-P08](#w03-p08) | 첫 컬럼이 범위 조건일 때 |
 | [W03-P09](#w03-p09) | 범위가 넓어지면 인덱스 대신 풀스캔 |
+| [W03-P10](#w03-p10) | IN 조건 뒤의 탐색과 정렬 |
+| [W03-P11](#w03-p11) | ORDER BY + LIMIT 때문에 인덱스를 잘못 고를 때 |
 
 ---
 
@@ -59,6 +61,16 @@ SELECT user_id, status, created_at FROM orders WHERE user_id = 1 AND status = 'P
 - **②** 필요한 컬럼이 모두 인덱스에 있어 재조회 없이 끝난다. **커버링 인덱스**이고, EXPLAIN의 Extra에 `Using index`가 보인다.
 - 보조 인덱스에는 PK가 항상 들어 있으므로 `id`를 함께 조회해도 커버링이 유지된다.
 
+**실습 확인 (12/29)**: `WHERE user_id BETWEEN 1 AND 100 AND status = 'PAID'`
+
+| 조회 컬럼 | Extra | 인덱스에서 읽은 행 | 테이블 재조회 | 실제 시간 |
+| --- | --- | --- | --- | --- |
+| `*` | Using index condition | 약 9,947 | 2,563번 | 42.3ms |
+| `id, user_id, status, created_at` | Using where; Using index | 9,947 | 0번 | 5.55ms |
+
+- 인덱스에서 읽는 양은 같고 **테이블 재조회만** 사라진다. (첫 쿼리는 첫 행까지 31.2ms가 걸려 캐시 영향이 섞였을 수 있다.)
+- ICP로 버린 행은 `EXPLAIN ANALYZE`의 rows에 **보이지 않는다.** 첫 쿼리의 rows는 2,563으로만 나온다.
+
 </details>
 
 <details><summary>▶ 내 기록</summary>
@@ -68,6 +80,7 @@ SELECT user_id, status, created_at FROM orders WHERE user_id = 1 AND status = 'P
 | 12/21 | 진단 | 둘 다 같은 조건으로 인덱스를 타지만 ②는 인덱스에 있는 컬럼만 조회해 커버링 인덱스가 되어 비용이 적다. 인덱스가 PK를 가지고 있어 ①은 한 번 더 찾아가야 한다 | ⭕ |
 | 12/22 | 떠올리기 | 클러스터드는 PK로 찾는 실제 값이 든 테이블, 보조 인덱스 리프에는 PK가 있어 클러스터드에서 다시 찾는다. 보조 인덱스 리프에 **인덱스 컬럼 값도** 함께 있다는 점은 빠뜨림 | ⭕ |
 | 12/22 | 밤 정리 | 위쪽 노드는 길 안내, 값은 리프, 보조 인덱스 리프의 PK로 클러스터드를 다시 찾는다 ⭕. 같다 조건은 한 번 내려가고, 범위는 시작점에서 연결된 리프를 옆으로 읽는다 ⭕. 값이 **정렬돼** 있다는 점과 리프끼리 **옆으로 연결돼** 있다는 점은 처음에 빠뜨림 | ⭕ |
+| 12/29 | 실습 | 인덱스에서 읽는 양은 같고 테이블 I/O만 다르다고 예측 ⭕. 재조회 횟수를 250번으로 계산(100명 × 25건 = 약 2,500번) | ⭕ |
 
 </details>
 
@@ -226,11 +239,14 @@ SELECT * FROM orders WHERE DATE(created_at) = '2026-12-21';
 | 12/22 | 떠올리기 | type을 묻자 처음엔 Extra 값(filesort 등)을 답함. 설명 후 type 순서(const → eq_ref → ref → range → index → ALL)와 의심 기준은 정확. Extra 나쁜 신호(filesort, temporary) ⭕, 좋은 신호는 힌트 후 Using index("커버링 인덱스"로 답함)·Using index condition만, Backward index scan은 떠올리지 못함 | 🔺 |
 | 12/22 | 밤 정리 | 볼 칸을 key, key_len, rows, filtered, Extra로 답하고 **type을 빠뜨림**. key_len은 "키의 바이트"까지만(몇 컬럼까지 썼는지 보는 칸), filtered는 "걸러질 비율"로 답함(남는 비율) | 🔺 |
 | 12/28 | 실습 | 인덱스 없을 때 Extra에 Using where 누락. 인덱스 추가 후 Backward index scan 대신 Using index condition 예측. 남은 조건도 정렬도 없으면 Extra가 비는 것도 예측 못 함 | 🔺 |
+| 12/29 | 실습 | 커버링의 `Using where`를 "탐색을 했다는 의미"로 기억함 ❌. 설명 후 "인덱스에서 읽은 뒤 다시 걸러 냈다"로 정리. key_len에 ORDER BY 컬럼까지 포함함 ❌ | 🔺 |
 
 **오개념**
 - type(읽는 방식)과 Extra(추가 작업)를 섞었다.
 - "커버링 인덱스"는 개념 이름이고, Extra에는 `Using index`로 뜬다. `Using index condition`(ICP)과 이름이 비슷하니 구분한다: condition이 없으면 인덱스만 읽고 끝, 있으면 인덱스로 먼저 거른 뒤 테이블까지 간다.
-- ICP(`Using index condition`)는 **탐색에 못 쓴 조건이 남아 있을 때** 붙는다. 같다 조건으로 다 찾았으면 붙지 않는다. (12/28)
+- ICP(`Using index condition`)는 **탐색에 못 쓴 조건이 남아 있을 때** 붙는다. 같다 조건으로 다 찾았으면 붙지 않는다. (12/28) 범위 읽기에서는 남은 조건이 없어도 범위 조건을 한 번 더 확인하면서 붙기도 한다. (12/29)
+- 탐색을 했는지는 Extra가 아니라 **type, key, key_len**으로 본다. `Using where`는 읽어 온 행을 MySQL 서버가 조건으로 확인했다는 표시다. (12/29)
+- key_len은 **WHERE로 탐색에 쓴 컬럼**만 센다. ORDER BY에만 있는 컬럼은 들어가지 않는다. (12/29)
 - 인덱스 없이 읽은 행을 WHERE로 하나씩 거르면 `Using where`가 붙는다. (12/28)
 - 커버링 인덱스에서 범위 조건을 확인할 때는 ICP가 아니라 `Using where; Using index`로 나온다. 테이블에 안 가니 ICP를 쓸 이유가 없어서다. 나쁜 신호가 아니다. (12/28)
 - 외우는 요령: type은 범위가 좁은 것부터 넓은 것 순서로 "한 행 → 같은 값 → 범위 → 인덱스 전체 → 테이블 전체".
@@ -254,7 +270,15 @@ ORDER BY created_at DESC;
 
 - **나오지 않는다.** MySQL은 인덱스를 **뒤에서부터 거꾸로** 읽을 수 있어서, Extra에 `Backward index scan`이 보인다.
 - user_id와 status가 같다 조건으로 고정되면 그 안은 이미 created_at 순서라 정렬이 공짜다.
-- `Using filesort`가 나오는 건 **정렬 방향이 섞일 때**다. 예: `ORDER BY status ASC, created_at DESC`. 앞으로 읽든 뒤로 읽든 그 순서가 안 나온다.
+- 방향이 반대인 것만으로는 filesort가 나지 않는다. **인덱스를 읽는 순서가 원하는 정렬 순서와 다를 때** 난다.
+
+| filesort가 나는 경우 | 예 |
+| --- | --- |
+| 정렬 방향이 섞임 | `ORDER BY status ASC, created_at DESC` |
+| 범위 조건 **뒤** 컬럼으로 정렬 | `user_id BETWEEN 1 AND 100 ORDER BY status` |
+| IN으로 여러 값을 찾은 뒤 다음 컬럼으로 정렬 | `user_id IN (1,2,3) AND status = 'PAID' ORDER BY created_at` |
+
+- 범위 컬럼 **자기 자신**으로 정렬하면 나지 않는다. 예: `user_id BETWEEN 1 AND 100 ORDER BY user_id`
 - MySQL 8.0부터는 인덱스를 만들 때 컬럼별로 `DESC`를 지정해 섞인 방향도 인덱스로 해결할 수 있다.
 
 </details>
@@ -266,7 +290,8 @@ ORDER BY created_at DESC;
 | 12/21 | 개념 확인 | 인덱스가 내림차순이면 안 나오지만, 반대(오름차순)면 filesort가 나올 수 있다 | ❌ |
 
 **오개념**
-- 인덱스 방향이 정렬과 반대면 filesort가 난다고 생각했다. 거꾸로 읽으면 되므로 **방향이 섞일 때만** filesort가 난다.
+- 인덱스 방향이 정렬과 반대면 filesort가 난다고 생각했다. 거꾸로 읽으면 되므로 방향이 반대인 것만으로는 나지 않는다.
+- (12/29) "range면 filesort가 당연히 붙는다"가 아니다. type이 아니라 **읽는 순서와 정렬 순서가 같은지**로 판단한다.
 
 </details>
 
@@ -341,6 +366,29 @@ SELECT * FROM orders ORDER BY id DESC LIMIT 100000, 20;
   단점은 임의의 페이지로 건너뛸 수 없다는 것이다. 정렬 컬럼이 겹칠 수 있으면 `(created_at, id) < (?, ?)`처럼 PK를 섞는다.
 - 페이지 번호가 꼭 필요하면 **지연 조인**: 커버링 서브쿼리로 PK만 건너뛴 뒤 마지막 20개만 조인해 재조회한다.
 
+**실습 확인 (12/29)**: `ORDER BY created_at DESC, id DESC`에서 10만 번째 뒤 20개
+
+| 방식 | 읽은 행 | 테이블 재조회 | 실제 시간 |
+| --- | --- | --- | --- |
+| OFFSET (옵티마이저 선택: 풀스캔 + 정렬) | 테이블 1,000,000 | 0번 | 458ms |
+| OFFSET (idx_created 강제) | 인덱스 100,020 | 100,020번 | 194ms |
+| 지연 조인 | 인덱스 100,020 | 20번 | 27.9ms |
+| 커서 | 인덱스 20 | 20번 | 5.44ms (세 번째 실행, 첫 실행은 25.3ms) |
+
+- 인덱스 강제와 지연 조인은 인덱스에서 읽은 양이 같다. 차이는 **재조회 10만 번과 20번**이다.
+- 지연 조인도 10만 개를 읽고 버리는 건 그대로라 뒤로 갈수록 느려진다. 커서는 그 과정이 없다.
+- `idx_created (created_at)`에는 PK가 들어 있어 `created_at DESC, id DESC`도 정렬 없이 거꾸로 읽어 해결된다.
+- 커서 시간은 실행마다 차이가 컸고, 20행치고 큰 이유는 확인하지 못했다. ICP를 끄고도 읽은 행은 20이었다.
+
+**커서 조건에 id가 필요한 이유**
+
+```sql
+WHERE created_at < :c OR (created_at = :c AND id < :i)
+ORDER BY created_at DESC, id DESC LIMIT 20
+```
+
+- `created_at < :c`만 쓰면 앞 페이지 마지막 행과 **시간이 같은 행이 누락된다.** 정렬 기준에 유일한 값(PK)을 넣어 순서를 하나로 정한다.
+
 </details>
 
 <details><summary>▶ 내 기록</summary>
@@ -350,12 +398,16 @@ SELECT * FROM orders ORDER BY id DESC LIMIT 100000, 20;
 | 12/21 | 진단 | 오프셋이 커질수록 앞의 것을 버리는 동작이 들어가 늦어진다. 대표적으로 커서 방식을 쓴다고 들음 | ⭕ |
 | 12/22 | 떠올리기 | 커서(키셋) 페이징만 떠올림. 페이지 번호가 필요할 때의 지연 조인은 떠올리지 못함 | 🔺 |
 | 12/22 | 밤 정리 | OFFSET이 느린 이유 ⭕, 해결책 두 개 모두 언급. 다만 "지연 로딩"이라고 부름, 커서 페이징을 같다 조건으로 설명, 커서의 단점을 "무한 스크롤을 못 한다"고 반대로 말함 | 🔺 |
+| 12/29 | 실습 | OFFSET(인덱스 사용 시) 재조회 100,020번, 지연 조인 20번 ⭕. 커서도 인덱스에서 10만 개를 읽는다고 예측 ❌ (20개). `created_at < :c`만 쓸 때의 문제를 "범위 읽기가 되어서"라고 답함 ❌ (시간이 같은 행 누락). 설명 후 정확히 정리 | 🔺 |
 
 **오개념 (12/22 밤)**
 - 이름은 **지연 조인**이다. 지연 로딩은 JPA 용어라 면접에서 헷갈리면 안 된다.
 - 커서 페이징은 `id < :lastId`라는 **범위 조건**이다. 시작점으로 내려가 옆으로 20개만 읽는다.
 - 커서는 무한 스크롤·다음 버튼에 맞다. 못 하는 건 **임의 페이지로 바로 가기**다.
 - 지연 조인은 서브쿼리에서 PK만(커버링) 읽어 건너뛰고, 고른 20개만 조인해 행 전체를 읽는다.
+
+**오개념 (12/29)**
+- 커서는 앞의 10만 개를 읽지 않는다. 마지막 위치로 바로 내려가 20개만 읽는다.
 
 </details>
 
@@ -395,6 +447,11 @@ WHERE user_id BETWEEN 1 AND 100 AND status = 'PAID'
 - 진짜 판단은 **rows와 filtered**로 한다. status까지 탐색했다면 rows가 약 2,500이어야 하는데 2만 가까이(이론상 1만, 추정 오차)이고 filtered가 100보다 작다. 뒤 컬럼은 탐색이 아니라 ICP로 **거르기만** 했다는 뜻이다.
 - ICP는 테이블까지 가는 횟수를 줄여 줄 뿐, 인덱스를 읽는 양은 줄이지 않는다.
 
+**실습 확인 (12/29)**: `WHERE user_id BETWEEN 1 AND 100 ORDER BY status`
+- range, key_len 8, rows 19,770, filtered 100, `Using index condition; Using filesort`
+- status 조건이 있던 위 쿼리(key_len 90)와 rows가 거의 같다. key_len 90이어도 읽는 범위는 user_id까지였다는 증거다.
+- 정렬도 같은 이유로 깨진다. status는 user_id 값 하나 안에서만 정렬돼 있어 filesort가 붙는다.
+
 **더 알아두기**
 - 이런 쿼리가 자주 쓰인다면 같다 조건 컬럼을 앞에 둔 `(status, user_id)` 순서의 인덱스가 더 잘 맞는다. **같다 조건을 앞에, 범위 조건을 뒤에.**
 
@@ -407,6 +464,7 @@ WHERE user_id BETWEEN 1 AND 100 AND status = 'PAID'
 | 12/22 | 떠올리기 | 인덱스 순서대로 조건을 다 썼으니 세 컬럼 모두 활용된다 | ❌ |
 | 12/22 | 밤 정리 | "범위 안을 다 읽으면서 status를 하나씩 확인해야 하는데, status가 그 범위 전체로는 정렬돼 있지 않아 순차로 읽을 수밖에 없다"고 정리 (같은 날 설명 뒤) | ⭕ |
 | 12/28 | 실습 | type range·rows 약 1만 ⭕. key_len을 2로(단위는 바이트, 8), filtered를 2500으로(퍼센트라 25), Extra를 Using where로(status가 인덱스에 있으니 ICP) 예측 | 🔺 |
+| 12/29 | 실습 | `BETWEEN ... ORDER BY status`를 range, key_len 8, rows 약 1만, filtered 100, filesort로 예측. 이유도 "범위까지만 타고 뒤 컬럼은 활용이 어렵다"로 정확 | ⭕ |
 
 **오개념**
 - "순서대로 썼으면 다 쓴다"고 생각했다. **범위 조건 다음 컬럼부터는 탐색에 못 쓴다.**
@@ -451,5 +509,87 @@ SELECT id, created_at FROM orders_big WHERE created_at >= '2025-01-01'; -- ④ �
 | 날짜 | 구분 | 내 답 | 결과 |
 | --- | --- | --- | --- |
 | 12/28 | 실습 | 20%가 넘으면 풀스캔이 싸다고 보고 ①만 인덱스, ②③은 풀스캔 예측 ⭕. 결과를 보고 ③의 filtered가 왜 50인지, ④에 왜 Using where가 붙는지는 설명하지 못함 | 🔺 |
+
+</details>
+
+---
+
+<a name="w03-p10"></a>
+## W03-P10. IN 조건 뒤의 탐색과 정렬
+
+`idx_user_status_created (user_id, status, created_at)`가 있다. 두 쿼리의 type, key_len, rows, Extra는? (한 사람당 PAID 약 25건)
+
+```sql
+SELECT * FROM orders_big WHERE user_id IN (1, 2, 3) AND status = 'PAID';                      -- ①
+SELECT * FROM orders_big WHERE user_id IN (1, 2, 3) AND status = 'PAID' ORDER BY created_at;  -- ②
+```
+
+<details><summary>▶ 정답과 이유</summary>
+
+| | type | key_len | rows | filtered | Extra |
+| --- | --- | --- | --- | --- | --- |
+| ① | range | 90 | 76 | 100 | Using index condition |
+| ② | range | 90 | 76 | 100 | Using index condition; Using filesort |
+
+- **탐색은 된다.** IN은 값이 정해져 있어 `(1, PAID)`, `(2, PAID)`, `(3, PAID)` 덩어리를 각각 찾아간다. 그래서 rows가 25 × 3이다.
+- **정렬은 안 된다.** 덩어리 안은 created_at 순서지만, 이어 붙이면 덩어리마다 날짜가 처음으로 돌아간다.
+- 찾아갈 덩어리가 여러 개라 type은 ref가 아니라 **range**다. BETWEEN도 range지만 rows가 1만 9천대였다. **같은 range라도 rows로 구분한다.**
+
+| 조건 | 뒤 컬럼으로 탐색 | 뒤 컬럼으로 정렬 |
+| --- | --- | --- |
+| `user_id = 1` | ⭕ | ⭕ |
+| `user_id IN (1, 2, 3)` | ⭕ | ❌ |
+| `user_id BETWEEN 1 AND 3` | ❌ (거르기만) | ❌ |
+
+</details>
+
+<details><summary>▶ 내 기록</summary>
+
+| 날짜 | 구분 | 내 답 | 결과 |
+| --- | --- | --- | --- |
+| 12/29 | 실습 | rows 75, filtered 100 ⭕. type을 ref로, ②의 key_len을 95로 예측했고 filesort를 빠뜨림 | 🔺 |
+
+</details>
+
+---
+
+<a name="w03-p11"></a>
+## W03-P11. ORDER BY + LIMIT 때문에 인덱스를 잘못 고를 때
+
+인덱스가 `idx_created (created_at)`뿐이다. 조건에 맞는 행은 100만 건 중 28건이다. idx_created를 거꾸로 읽는 것과 풀스캔 후 정렬 중 어느 쪽이 빠를까?
+
+```sql
+SELECT * FROM orders_big
+WHERE user_id = 123 AND status = 'PAID'
+ORDER BY created_at DESC LIMIT 20;
+```
+
+<details><summary>▶ 정답과 이유</summary>
+
+| 방식 | cost (추정) | 실제 읽은 행 | 실제 시간 |
+| --- | --- | --- | --- |
+| idx_created 거꾸로 (옵티마이저 선택) | 1,983 | 843,929 | 1,422ms |
+| 풀스캔 + 정렬 | 100,504 | 1,000,000 | **246ms** |
+| (참고) `idx_user_status_created` | 9.8 | 20 | 0.29ms |
+
+- **풀스캔이 약 6배 빠르다.** idx_created에는 user_id와 status가 없어 한 행씩 클러스터드를 다시 찾아가 확인해야 한다. 20개를 채우려고 84만 번 재조회했다.
+- 옵티마이저는 정렬을 피하고 20개만 찾으면 멈출 수 있다고 보고 idx_created를 골랐다. EXPLAIN에는 작은 rows에 filesort도 없어 좋아 보이기 쉽다.
+- 인덱스가 유리한지는 **최종으로 남는 행이 아니라 그 인덱스로 읽고 재조회해야 하는 행** 기준이다.
+- cost는 추정값이다. 실제로 빠른지는 `EXPLAIN ANALYZE`의 actual time과 rows로 본다.
+- 해결은 조건 컬럼이 앞에 있는 인덱스다.
+
+| 조건 컬럼이 | 인덱스에서 읽는 양 | 테이블에 가는 횟수 |
+| --- | --- | --- |
+| 인덱스 앞쪽에 있어 탐색에 쓰임 | 적음 | 적음 |
+| 인덱스에 있지만 거르기만 함 (ICP) | 많음 | 적음 |
+| 인덱스에 없음 | 많음 | 많음 |
+
+</details>
+
+<details><summary>▶ 내 기록</summary>
+
+| 날짜 | 구분 | 내 답 | 결과 |
+| --- | --- | --- | --- |
+| 12/29 | 실습 | 남는 행이 적으니 인덱스가 유리하고 풀스캔이 느릴 것으로 예측 ❌. 결과를 본 뒤 "조건으로 못 거르고 많은 행에 랜덤 I/O가 발생해서"라고 정확히 설명 | ❌ |
 
 </details>

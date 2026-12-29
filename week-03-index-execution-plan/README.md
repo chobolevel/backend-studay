@@ -90,7 +90,7 @@ WHERE user_id = 1 AND status = 'PAID' ORDER BY created_at DESC
 
 - user_id와 status가 같다 조건이라 값이 하나로 고정된다. 그 안에서는 이미 created_at 순서로 줄 서 있으니 **따로 정렬할 필요가 없다.**
 - 내림차순이어도 괜찮다. MySQL은 인덱스를 **뒤에서부터 거꾸로** 읽을 수 있고, 이때 `Extra`에 `Backward index scan`이 보인다.
-- 따로 정렬(`Using filesort`)이 필요한 건 **정렬 방향이 섞일 때**다. 예를 들어 `ORDER BY status ASC, created_at DESC`는 인덱스를 앞으로 읽어도 뒤로 읽어도 그 순서가 안 나온다. MySQL 8.0부터는 인덱스를 만들 때 컬럼별로 `DESC`를 지정해서 해결할 수 있다.
+- 따로 정렬(`Using filesort`)이 필요한 건 **인덱스를 읽는 순서가 원하는 정렬 순서와 다를 때**다. 범위 조건이나 IN 뒤의 컬럼으로 정렬할 때(`user_id BETWEEN 1 AND 100 ORDER BY status`), 그리고 정렬 방향이 섞일 때가 대표적이다. 예를 들어 `ORDER BY status ASC, created_at DESC`는 인덱스를 앞으로 읽어도 뒤로 읽어도 그 순서가 안 나온다. MySQL 8.0부터는 인덱스를 만들 때 컬럼별로 `DESC`를 지정해서 해결할 수 있다.
 
 ### 2-4. 컬럼 순서 정하기
 
